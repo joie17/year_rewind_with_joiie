@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Year Rewind 2026 — Roads, Mandirs &amp; Memories</title>
+  <meta name="description" content="A Spotify Wrapped-style recap of a year of travel, memories, and music. Create and share your own custom-slug Year Rewind.">
+  <meta name="theme-color" content="#17163a">
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="start" role="dialog" aria-label="Start Year Rewind">
+    <img src="/assets/icon.svg" alt="" class="logo">
+    <span class="start-slug" id="startSlug"></span>
+    <h1 id="startTitle">Year Rewind</h1>
+    <h2 id="startSub" style="color:var(--saf)">Roads, Mandirs &amp; Memories</h2>
+    <p class="dim" id="startMsg">Turn sound on and swipe through your year.</p>
+    <div class="start-actions">
+      <button id="go" class="on">Start my year</button>
+      <button id="goCreate" class="ghost">Create yours</button>
+    </div>
+    <p class="dim" id="dv" style="font-size:13px"></p>
+  </div>
+
+  <div id="app">
+    <div id="bars" aria-hidden="true"></div>
+    <div id="top">
+      <div class="tabs">
+        <button id="t1" class="on">Journeys</button>
+        <button id="t2">Months</button>
+      </div>
+      <div class="controls">
+        <select id="mus" aria-label="Music mood">
+          <option value="auto">♪ Auto</option>
+          <option value="soul">♪ Kabira-style</option>
+          <option value="dev">♪ Devotional</option>
+          <option value="fest">♪ Festive</option>
+          <option value="fun">♪ Fun / Friends</option>
+          <option value="off">♪ Off</option>
+        </select>
+        <button id="mkBtn" title="Create your own recap with a custom slug">+ Yours</button>
+        <button id="gear" aria-label="Edit and settings">Edit</button>
+      </div>
+    </div>
+    <div id="slugbar">
+      <span>Viewing <code id="slugBadge">/jainil</code></span>
+      <div style="display:flex;gap:6px">
+        <button id="saveSharedBtn" class="on" hidden>Save to device</button>
+        <button id="copyLinkTop">Copy link</button>
+      </div>
+    </div>
+    <div id="hwrap">
+      <button class="nav-arrow prev" id="prevCard" aria-label="Previous card">‹</button>
+      <div id="h" aria-label="Story cards"></div>
+      <button class="nav-arrow next" id="nextCard" aria-label="Next card">›</button>
+    </div>
+    <div id="v" aria-label="Month by month deck"></div>
+  </div>
+
+  <div id="cfg" role="dialog" aria-modal="true" aria-label="Edit and create Year Rewind">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <h2 id="modalTitle">Year Rewind Studio</h2>
+        <button id="cl" aria-label="Close">Close</button>
+      </div>
+
+      <div class="seg" role="tablist">
+        <button id="tabCreate" class="on" role="tab" aria-selected="true">Build &amp; Slug</button>
+        <button id="tabMedia" role="tab" aria-selected="false">Media &amp; Music</button>
+        <button id="tabJson" role="tab" aria-selected="false">JSON &amp; Share</button>
+      </div>
+
+      <!-- TAB 1: Visual Builder & Custom Slug -->
+      <div id="panelCreate" class="panel on">
+        <div class="card-box">
+          <h3>Your custom link</h3>
+          <div class="field">
+            <label for="slugInput">Custom slug (letters, numbers, hyphens)</label>
+            <input id="slugInput" placeholder="e.g. rahul-2026" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="slug-preview" id="slugPreview"></div>
+          <div class="err" id="slugErr"></div>
+          <div class="row-2">
+            <div class="field">
+              <label for="nm">Your name</label>
+              <input id="nm" placeholder="Your name">
+            </div>
+            <div class="field">
+              <label for="yr">Year</label>
+              <input id="yr" type="number" min="2000" max="2100" placeholder="2026">
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="tg">Subtitle (optional)</label>
+              <input id="tg" placeholder="Roads, Mandirs & Memories">
+            </div>
+            <div class="field">
+              <label for="by">Created by</label>
+              <input id="by" placeholder="Your name">
+            </div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <h3>Trips (<span id="tripCount">0</span>)</h3>
+          <div class="list-items" id="tripList"></div>
+          <details id="tripFormWrap">
+            <summary class="btn" style="width:max-content">+ Add a trip</summary>
+            <div style="display:grid;gap:8px;margin-top:10px">
+              <div class="row-2">
+                <input id="tfName" placeholder="Place (e.g. Udaipur)">
+                <input id="tfState" placeholder="State (e.g. Rajasthan)">
+              </div>
+              <div class="row-3">
+                <select id="tfMonth"></select>
+                <input id="tfDays" type="number" min="1" placeholder="Days">
+                <input id="tfKm" type="number" min="0" placeholder="KM">
+              </div>
+              <input id="tfNote" placeholder="Short memory note">
+              <label class="chk"><input id="tfTemple" type="checkbox"> Temple / Mandir / Dham trip</label>
+              <div style="display:flex;gap:8px">
+                <button id="tfSave" class="on" type="button">Add trip</button>
+                <button id="tfCancel" type="button" hidden>Cancel edit</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card-box">
+          <h3>Moments (<span id="momentCount">0</span>)</h3>
+          <div class="list-items" id="momentList"></div>
+          <details id="momentFormWrap">
+            <summary class="btn" style="width:max-content">+ Add a moment</summary>
+            <div style="display:grid;gap:8px;margin-top:10px">
+              <div class="row-2">
+                <input id="mfTitle" placeholder="Title (e.g. Diwali with family)">
+                <input id="mfEmoji" placeholder="Emoji (e.g. 🪔)" maxlength="4">
+              </div>
+              <div class="row-3">
+                <select id="mfMonth"></select>
+                <input id="mfDay" type="number" min="0" max="31" placeholder="Day (0 if unsure)">
+                <select id="mfKind">
+                  <option value="b">Big highlight</option>
+                  <option value="t">Temple</option>
+                  <option value="n">Normal</option>
+                  <option value="s">Small mention</option>
+                </select>
+              </div>
+              <input id="mfNote" placeholder="Short note (optional)">
+              <div style="display:flex;gap:8px">
+                <button id="mfSave" class="on" type="button">Add moment</button>
+                <button id="mfCancel" type="button" hidden>Cancel edit</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card-box">
+          <h3>Saved recaps on this device</h3>
+          <p class="dim" style="font-size:12px">Switch between your custom slug recaps or start a fresh one.</p>
+          <div class="list-items" id="savedList"></div>
+          <button id="newRecapBtn" class="ghost" type="button">+ Start a blank recap</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: Media & Music -->
+      <div id="panelMedia" class="panel">
+        <div class="card-box">
+          <h3>Photos &amp; videos</h3>
+          <p class="dim" style="font-size:12px">Saved locally in your browser (IndexedDB) for the current slug. Videos up to 12 MB.</p>
+          <select id="ts"></select>
+          <input type="file" id="fi" accept="image/*,video/*" multiple>
+          <p class="dim" id="mi" style="font-size:13px"></p>
+          <button id="cm" class="danger" type="button">Remove this item's media</button>
+        </div>
+
+        <div class="card-box">
+          <h3>Your music</h3>
+          <p class="dim" style="font-size:12px">Upload your own MP3 for each mood (up to 8 MB each). Plays on matching cards.</p>
+          <div id="snds" style="display:grid;gap:10px"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: JSON & Share -->
+      <div id="panelJson" class="panel">
+        <div class="card-box">
+          <h3>Share your custom link</h3>
+          <p class="dim" style="font-size:12px">The full share link packs your recap inside the URL so friends see it on any device without a server. Photos stay on your device.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button id="copyShareBtn" class="on" type="button">Copy share link</button>
+            <button id="copySlugBtn" type="button">Copy /slug URL</button>
+            <button id="dlJsonBtn" type="button">Download JSON</button>
+          </div>
+          <p class="dim" style="font-size:12px">Want a permanent short <code>/your-slug</code> URL for everyone? Download your JSON and add it to <code>data.js</code> in GitHub.</p>
+        </div>
+
+        <div class="card-box">
+          <h3>Raw JSON editor</h3>
+          <p class="dim" style="font-size:12px">Fields: <code>trips</code> (name, state, month 1–12, days, km, temple, note) and <code>moments</code> (m, d, t, k: b/t/n/s, e, n).</p>
+          <textarea id="js" spellcheck="false"></textarea>
+          <div class="err" id="jsonErr"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button id="applyJsonBtn" class="on" type="button">Load JSON &amp; rebuild</button>
+            <button id="cp" type="button">Copy JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="err" id="saveErr"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="cl2" type="button">Cancel</button>
+          <button id="ap" class="on" type="button">Save &amp; open recap</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/data.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
