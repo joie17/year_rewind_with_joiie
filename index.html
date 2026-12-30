@@ -50,6 +50,7 @@
       <span>Viewing <code id="slugBadge">/jainil</code></span>
       <div style="display:flex;gap:6px">
         <button id="saveSharedBtn" class="on" hidden>Save to device</button>
+        <button id="uploadTopBtn" title="Upload all your local data, photos and videos to Vercel">☁ Upload</button>
         <button id="copyLinkTop">Copy link</button>
       </div>
     </div>
@@ -170,6 +171,24 @@
 
       <!-- TAB 2: Media & Music -->
       <div id="panelMedia" class="panel">
+        <div class="card-box cloud-box">
+          <h3>☁ Cloud Upload (Vercel Blob)</h3>
+          <p class="dim" style="font-size:12px">Uploads all trips, moments, photos, videos &amp; music for <code id="cloudSlug">/jainil</code> to Vercel Blob so anyone opening the link sees everything. <strong>Your local phone data is never deleted.</strong></p>
+          <div class="field" id="cloudPassWrap" hidden>
+            <label for="cloudPass">Upload passcode</label>
+            <input id="cloudPass" type="password" placeholder="Enter UPLOAD_PASSCODE" autocomplete="off">
+          </div>
+          <div class="cloud-prog" id="cloudProgWrap" hidden>
+            <div class="bar"><b id="cloudProgBar" style="width:0%"></b></div>
+          </div>
+          <p class="dim" id="cloudStatus" style="font-size:12px">Ready to upload.</p>
+          <div class="err" id="cloudErr"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <button id="cloudUploadBtn" class="on" type="button">Upload all to Vercel</button>
+            <button id="backupAllBtn" class="ghost" type="button">Download full backup</button>
+          </div>
+        </div>
+
         <div class="card-box">
           <h3>Photos &amp; videos</h3>
           <p class="dim" style="font-size:12px">Saved locally in your browser (IndexedDB) for the current slug. Videos up to 12 MB.</p>

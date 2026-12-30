@@ -23,12 +23,24 @@ Developed by **Jainil Kukrolia**
 - **Copy share link** packs the recap into the URL (`/<slug>#r=...`) so anyone can open and view it on any device without a database, with a **Save to device** button.
 - **Permanent short links:** To make `/<friend-slug>` permanent for everyone without the `#r=...` hash, download `<friend-slug>.json` from the Studio and add it to `window.PROFILES` in `data.js`.
 
+## Cloud Upload (Vercel Blob)
+To upload all your local photos, videos, custom MP3 music, and trips from your phone so anyone opening `/<slug>` sees them:
+1. In your Vercel project dashboard, go to **Storage → Create Database → Blob** (Free Hobby tier: 1 GB storage, 10 GB bandwidth/month). Vercel automatically adds `BLOB_READ_WRITE_TOKEN`.
+2. *(Recommended)* Under **Settings → Environment Variables**, add `UPLOAD_PASSCODE` so only you can overwrite your cloud recaps.
+3. Redeploy on Vercel.
+4. Open your deployed site from the **same phone/browser** where your videos are saved, tap **☁ Upload** (or **Edit → Media & Music**), optionally tap **Download full backup** first, then tap **Upload all to Vercel**.
+   - Local phone data (`localStorage` + `IndexedDB`) is **never deleted or cleared**.
+   - Videos upload directly from the browser via `@vercel/blob/client`, bypassing Vercel's 4.5 MB serverless limit.
+
 ## Project Structure
 - `index.html` — App layout and Year Rewind Studio modal
 - `styles.css` — Responsive theme, cards, deck, and modal styles
 - `data.js` — Built-in showcase profiles (`window.PROFILES`)
-- `app.js` — Routing, story builder, month deck, media storage, music engine, and creator studio
-- `vercel.json` — SPA slug rewrites and security headers for Vercel
+- `app.js` — Routing, story builder, month deck, media storage, music engine, cloud upload, and creator studio
+- `api/upload.js` — Vercel Blob client upload token endpoint
+- `api/recap.js` — Save/load cloud recap manifests (`recaps/<slug>.json`)
+- `package.json` — `@vercel/blob` dependency for the `api/` functions
+- `vercel.json` — SPA slug rewrites (excluding `/api/` and static assets) and security headers
 - `assets/icon.svg` — Favicon and app logo
 
 ## Deploy on Vercel

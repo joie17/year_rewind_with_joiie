@@ -216,6 +216,9 @@
   var IS_MISSING_SLUG = false;
   var D = ensureIds(BUILTIN[DEFAULT_SLUG] || { name: "Traveller", year: 2026, trips: [], moments: [] });
   var MD = {};
+  var CLOUD = { media: {}, adj: {}, snd: {} };
+  var CLOUD_CHECKED = false;
+  var CLOUD_STATUS = { configured: false, passcodeRequired: false };
   var DRAFT = null;
   var EDIT_TRIP_IDX = -1;
   var EDIT_MOMENT_IDX = -1;
@@ -235,6 +238,9 @@
     var legacyName = item && (item.name || item.t);
     if (CURRENT_SLUG === DEFAULT_SLUG && legacyName && MD[legacyName] && MD[legacyName].length) {
       return MD[legacyName];
+    }
+    if (CLOUD.media && CLOUD.media[k] && CLOUD.media[k].length) {
+      return CLOUD.media[k];
     }
     return [];
   }
@@ -260,6 +266,7 @@
     if (CURRENT_SLUG === DEFAULT_SLUG && legacyName && MD.__adj[legacyName]) {
       return MD.__adj[legacyName];
     }
+    if (CLOUD.adj && CLOUD.adj[k]) return CLOUD.adj[k];
     return { z: 1, x: 50, y: 50 };
   }
 
@@ -853,7 +860,7 @@
     if (!on || !ac || $("start").style.display !== "none") return;
 
     var sl = SG[cv || "soul"] || "soul";
-    var u = MD.__snd && MD.__snd[sl];
+    var u = (MD.__snd && MD.__snd[sl]) || (CLOUD.snd && CLOUD.snd[sl]);
     if (u) {
       if (MG) {
         try { MG.gain.setTargetAtTime(0, ac.currentTime, 0.2); } catch (e) {}
@@ -1011,6 +1018,10 @@
   }
 
   $("copyLinkTop").onclick = shr;
+  $("uploadTopBtn").onclick = function () {
+    openStudio(false);
+    setStudioTab("Media");
+  };
   $("saveSharedBtn").onclick = function () {
     if (saveProfile(CURRENT_SLUG, D)) {
       IS_SHARED_VIEW = false;
@@ -1058,6 +1069,7 @@
     if (which === "Media") {
       fillMediaSelector();
       renderMusicSlots();
+      refreshCloudPanel();
     }
     if (which === "Json") {
       syncDraftFromBasics();
@@ -1475,11 +1487,12 @@
 
   function renderMusicSlots() {
     $("snds").innerHTML = SL.map(function (s) {
-      var has = MD.__snd && MD.__snd[s[0]];
+      var hasLocal = MD.__snd && MD.__snd[s[0]];
+      var hasCloud = CLOUD.snd && CLOUD.snd[s[0]];
       return '<div class="snd-item"><b>' + s[1] + '</b><small class="dim">' +
-        (has ? "Your custom audio file is set" : "Using the built-in tune") +
+        (hasLocal ? "Your custom audio file is set (local)" : hasCloud ? "Using uploaded cloud audio" : "Using the built-in tune") +
         '</small><input type="file" accept="audio/*" data-upm="' + s[0] + '">' +
-        (has ? '<button type="button" class="danger" data-clm="' + s[0] + '">Use built-in tune</button>' : "") +
+        (hasLocal ? '<button type="button" class="danger" data-clm="' + s[0] + '">Use built-in tune</button>' : "") +
         "</div>";
     }).join("");
 
@@ -1512,6 +1525,230 @@
         toast("Switched back to built-in tune");
       };
     });
+  }
+
+  /* Cloud Upload & Backup (Vercel Blob) — strictly READ-ONLY on local data */
+  function extFromMime(mime, fallback) {
+    if (!mime) return fallback || "bin";
+    var map = {
+      "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+      "image/heic": "heic", "image/heif": "heif",
+      "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/3gpp": "3gp",
+      "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/wav": "wav",
+      "audio/ogg": "ogg", "audio/aac": "aac", "audio/webm": "webm", "audio/x-m4a": "m4a"
+    };
+    return map[mime] || fallback || "bin";
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    return fetch(dataUrl).then(function (r) { return r.blob(); });
+  }
+
+  function collectSlugExportData() {
+    // Strictly read-only snapshot of everything for CURRENT_SLUG
+    var media = {};
+    var adj = {};
+    var snd = {};
+
+    function addItem(type, item) {
+      var k = mediaKey(type, item);
+      var list = getMedia(type, item);
+      if (list && list.length) {
+        media[k] = list.map(function (m) { return { t: m.t, d: m.d }; });
+      }
+      var a = getAdj(type, item);
+      if (a && (a.z !== 1 || a.x !== 50 || a.y !== 50)) {
+        adj[k] = { z: a.z, x: a.x, y: a.y };
+      }
+    }
+
+    (D.trips || []).forEach(function (t) { addItem("trip", t); });
+    (D.moments || []).forEach(function (m) { addItem("moment", m); });
+
+    SL.forEach(function (pair) {
+      var slot = pair[0];
+      var val = (MD.__snd && MD.__snd[slot]) || (CLOUD.snd && CLOUD.snd[slot]);
+      if (val) snd[slot] = val;
+    });
+
+    return {
+      version: 1,
+      slug: CURRENT_SLUG,
+      exportedAt: new Date().toISOString(),
+      data: ensureIds(D),
+      media: media,
+      adj: adj,
+      snd: snd
+    };
+  }
+
+  function countPendingStats(exp) {
+    var totalMedia = 0, toUpload = 0;
+    Object.keys(exp.media).forEach(function (k) {
+      exp.media[k].forEach(function (m) {
+        totalMedia++;
+        if (m.d && m.d.indexOf("data:") === 0) toUpload++;
+      });
+    });
+    Object.keys(exp.snd).forEach(function (s) {
+      totalMedia++;
+      if (exp.snd[s] && exp.snd[s].indexOf("data:") === 0) toUpload++;
+    });
+    return { totalMedia: totalMedia, toUpload: toUpload };
+  }
+
+  function refreshCloudPanel() {
+    if ($("cloudSlug")) $("cloudSlug").textContent = "/" + CURRENT_SLUG;
+    if ($("cloudErr")) $("cloudErr").textContent = "";
+
+    var exp = collectSlugExportData();
+    var c = countPendingStats(exp);
+    var summary = c.totalMedia
+      ? (c.toUpload + " local file(s) ready to upload (" + (c.totalMedia - c.toUpload) + " already on cloud).")
+      : "No photos, videos or music yet — uploading will save your trips & moments.";
+
+    if ($("cloudStatus")) $("cloudStatus").textContent = summary;
+
+    if (!CLOUD_CHECKED) {
+      fetch("/api/recap?check=1", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) {
+          CLOUD_CHECKED = true;
+          if (!info) return;
+          CLOUD_STATUS = info;
+          if ($("cloudPassWrap")) $("cloudPassWrap").hidden = !info.passcodeRequired;
+          if (!info.configured && $("cloudErr")) {
+            $("cloudErr").textContent = "Connect Vercel Blob first: Vercel Dashboard → Storage → Create Database → Blob, then redeploy.";
+          }
+        })
+        .catch(function () {});
+    } else {
+      if ($("cloudPassWrap")) $("cloudPassWrap").hidden = !CLOUD_STATUS.passcodeRequired;
+    }
+  }
+
+  $("backupAllBtn").onclick = function () {
+    var exp = collectSlugExportData();
+    var c = countPendingStats(exp);
+    var date = new Date().toISOString().slice(0, 10);
+    var blob = new Blob([JSON.stringify(exp)], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "year-rewind-backup-" + CURRENT_SLUG + "-" + date + ".json";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    toast("Backup saved (" + c.totalMedia + " media file(s))! Local data untouched.");
+  };
+
+  $("cloudUploadBtn").onclick = async function () {
+    var btn = this;
+    var errEl = $("cloudErr");
+    var statusEl = $("cloudStatus");
+    var progWrap = $("cloudProgWrap");
+    var progBar = $("cloudProgBar");
+    var passcode = ($("cloudPass") && $("cloudPass").value.trim()) || "";
+
+    errEl.textContent = "";
+    btn.disabled = true;
+    progWrap.hidden = false;
+    progBar.style.width = "2%";
+    statusEl.textContent = "Preparing your local data (local copy stays untouched)…";
+
+    try {
+      var exp = collectSlugExportData();
+      var tasks = [];
+
+      Object.keys(exp.media).forEach(function (k) {
+        exp.media[k].forEach(function (m, idx) {
+          if (m.d && m.d.indexOf("data:") === 0) {
+            tasks.push({ kind: "media", key: k, idx: idx, item: m });
+          }
+        });
+      });
+
+      Object.keys(exp.snd).forEach(function (slot) {
+        var val = exp.snd[slot];
+        if (val && val.indexOf("data:") === 0) {
+          tasks.push({ kind: "snd", key: slot, dataUrl: val });
+        }
+      });
+
+      if (tasks.length > 0) {
+        statusEl.textContent = "Loading Vercel Blob uploader…";
+        var mod = await import("https://esm.sh/@vercel/blob@3/client");
+        var uploadFn = mod.upload;
+
+        for (var i = 0; i < tasks.length; i++) {
+          var t = tasks[i];
+          var pct = Math.round(((i) / (tasks.length + 1)) * 100);
+          progBar.style.width = Math.max(5, pct) + "%";
+          statusEl.textContent = "Uploading " + (i + 1) + " of " + tasks.length + "…";
+
+          var rawUrl = t.kind === "media" ? t.item.d : t.dataUrl;
+          var blob = await dataUrlToBlob(rawUrl);
+          var ext = extFromMime(blob.type, t.kind === "snd" ? "mp3" : (t.item.t === "v" ? "mp4" : "jpg"));
+          var safeKey = toSlug(t.key).slice(0, 60) || "file";
+          var pathname = "media/" + CURRENT_SLUG + "/" + safeKey + "-" + (i + 1) + "." + ext;
+
+          var res = await uploadFn(pathname, blob, {
+            access: "public",
+            handleUploadUrl: "/api/upload",
+            clientPayload: JSON.stringify({ passcode: passcode })
+          });
+
+          if (t.kind === "media") {
+            exp.media[t.key][t.idx] = { t: t.item.t, d: res.url };
+          } else {
+            exp.snd[t.key] = res.url;
+          }
+        }
+      }
+
+      progBar.style.width = "92%";
+      statusEl.textContent = "Saving /" + CURRENT_SLUG + " manifest to Vercel…";
+
+      var headers = { "Content-Type": "application/json" };
+      if (passcode) headers["x-upload-passcode"] = passcode;
+
+      var saveRes = await fetch("/api/recap", {
+        method: "POST",
+        headers: headers,
+        body: JSON.stringify({
+          slug: CURRENT_SLUG,
+          data: exp.data,
+          media: exp.media,
+          adj: exp.adj,
+          snd: exp.snd
+        })
+      });
+
+      var saveJson = await saveRes.json().catch(function () { return {}; });
+      if (!saveRes.ok) {
+        throw new Error(saveJson.error || ("Save failed (HTTP " + saveRes.status + ")"));
+      }
+
+      // Cache cloud URLs in memory only — never touch local IndexedDB/localStorage!
+      CLOUD = { media: exp.media, adj: exp.adj, snd: exp.snd };
+      progBar.style.width = "100%";
+      statusEl.textContent = "All uploaded! /" + CURRENT_SLUG + " is live with " + tasks.length + " newly uploaded file(s). Your local data is still safe on this device.";
+      toast("Uploaded all to Vercel! Local data kept safe.");
+    } catch (err) {
+      var msg = err && err.message ? err.message : "Upload failed.";
+      if (msg.toLowerCase().indexOf("passcode") >= 0 && $("cloudPassWrap")) {
+        $("cloudPassWrap").hidden = false;
+      }
+      errEl.textContent = msg;
+      statusEl.textContent = "Upload stopped — your local data was not changed.";
+      toast("Upload failed");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  function fetchCloudRecap(slug) {
+    return fetch("/api/recap?slug=" + encodeURIComponent(slug), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
   }
 
   /* Keyboard shortcuts */
@@ -1557,12 +1794,32 @@
 
     CURRENT_SLUG = route.slug || DEFAULT_SLUG;
 
+    CLOUD = { media: {}, adj: {}, snd: {} };
+
+    var applyCloud = function (cloudDoc, hadLocal) {
+      if (!cloudDoc) return false;
+      CLOUD = {
+        media: cloudDoc.media && typeof cloudDoc.media === "object" ? cloudDoc.media : {},
+        adj: cloudDoc.adj && typeof cloudDoc.adj === "object" ? cloudDoc.adj : {},
+        snd: cloudDoc.snd && typeof cloudDoc.snd === "object" ? cloudDoc.snd : {}
+      };
+      if (!hadLocal && cloudDoc.data && Array.isArray(cloudDoc.data.trips)) {
+        D = ensureIds(cloudDoc.data);
+        IS_MISSING_SLUG = false;
+        return true;
+      }
+      return Object.keys(CLOUD.media).length > 0 || Object.keys(CLOUD.snd).length > 0;
+    };
+
     var proceed = function (sharedData) {
+      var hadLocal = false;
       if (sharedData) {
         D = sharedData;
         IS_SHARED_VIEW = true;
+        hadLocal = true;
       } else if (local[CURRENT_SLUG]) {
         D = ensureIds(local[CURRENT_SLUG]);
+        hadLocal = true;
       } else if (BUILTIN[CURRENT_SLUG]) {
         D = ensureIds(BUILTIN[CURRENT_SLUG]);
       } else {
@@ -1571,6 +1828,15 @@
       }
       build();
       $("start").style.display = "flex";
+
+      // Silently pull cloud media/recap if available (never modifies local storage)
+      if (!IS_SHARED_VIEW) {
+        fetchCloudRecap(CURRENT_SLUG).then(function (cloudDoc) {
+          if (applyCloud(cloudDoc, hadLocal)) {
+            build({ keepScroll: true });
+          }
+        });
+      }
     };
 
     if (route.shareToken) {

@@ -835,6 +835,30 @@ textarea {
   align-items: center;
 }
 
+/* Cloud Upload box */
+.cloud-box {
+  border-color: #f5a63b4d;
+  background: linear-gradient(160deg, #f5a63b14, #ffffff0a);
+}
+
+.cloud-box code {
+  color: var(--saf);
+  background: #00000038;
+  padding: 1px 7px;
+  border-radius: 99px;
+  font-size: 12px;
+}
+
+.cloud-prog .bar {
+  height: 8px;
+  background: #ffffff1f;
+  color: var(--saf);
+}
+
+.cloud-prog .bar b {
+  transition: width 0.2s ease;
+}
+
 /* Toast */
 #toast {
   position: fixed;
